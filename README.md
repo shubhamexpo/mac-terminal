@@ -44,7 +44,11 @@ If iTerm2 opens with a different look: Settings → Profiles → Ubuntu → Othe
 ## iTerm2 or Apple's Terminal?
 
 Both get the same colours, prompt, commands and icons. Only iTerm2 has the status bar, the project name in
-the corner, images with `show`, alerts when long commands finish, Cmd+arrow keys, and full `theme classic` colours.
+the corner, Cmd+arrow keys, and full `theme classic` colours. `show` opens images in the window in iTerm2 and in a
+preview in Terminal, and `side` opens a split in iTerm2 and a new window in Terminal.
+
+`ask`, `why`, `explain` and `save` without a message use [Claude Code](https://claude.com/claude-code), which you
+install and sign in to separately. Everything else works without it.
 
 ## Change something
 

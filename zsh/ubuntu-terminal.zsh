@@ -37,6 +37,7 @@ _ut_apply $_ut_now
 # --- Prompt: user@host:folder (branch*)$ ------------------------------------
 setopt prompt_subst
 [[ $COLORTERM == (truecolor|24bit) || $TERM_PROGRAM == iTerm.app ]] || zmodload zsh/nearcolor     # older Macs: closest of 256 colours
+ZSH_THEME_TERM_TAB_TITLE_IDLE='%1~'      # tabs show the folder name
 ZSH_THEME_GIT_PROMPT_PREFIX=' ('
 ZSH_THEME_GIT_PROMPT_SUFFIX=')'
 ZSH_THEME_GIT_PROMPT_DIRTY='*'
@@ -47,17 +48,18 @@ RPROMPT='%(?..%F{red}exit %?%f )%F{8}${_ut_took}%f'
 # --- Time long commands; notify when one over 30s finishes ------------------
 zmodload zsh/datetime
 autoload -Uz add-zsh-hook
-_ut_preexec() { _ut_start=$EPOCHREALTIME; _ut_cmd=${1%% *} }
+_ut_preexec() { _ut_prev=$_ut_line; _ut_line=$1; _ut_start=$EPOCHREALTIME; _ut_cmd=${1%% *} }
 _ut_precmd() {
   _ut_took=''
   [[ -n $_ut_start ]] || return 0
   local -i s=$(( EPOCHREALTIME - _ut_start )); _ut_start=''
   if (( s >= 60 )); then _ut_took="$(( s / 60 ))m $(( s % 60 ))s"
   elif (( s >= 2 )); then _ut_took="${s}s"; fi
-  if (( s >= 30 )) && [[ $TERM_PROGRAM == iTerm.app ]]; then
+  if (( s >= 30 )); then
     case $_ut_cmd in
-      vi|vim|nvim|nano|less|man|ssh|top|htop|btop|claude|tmux|fg) ;;
-      *) printf '\e]9;%s finished (%s)\a' "$_ut_cmd" "$_ut_took" ;;
+      vi|vim|nvim|nano|less|man|ssh|top|htop|btop|monitor|claude|tmux|fg|awake|commits|dev|serve|dlogs|dsh) ;;
+      *) if [[ $TERM_PROGRAM == iTerm.app ]]; then printf '\e]9;%s finished (%s)\a' "$_ut_cmd" "$_ut_took"
+         else ( osascript -e 'on run a' -e 'display notification (item 1 of a) with title "Terminal"' -e 'end run' -- "$_ut_cmd finished ($_ut_took)" >/dev/null 2>&1 & ); fi ;;
     esac
   fi
 }
@@ -138,14 +140,14 @@ bak() { [[ -e $1 ]] || { print "usage: bak file"; return 1 }; local t="${1%/}.$(
 features() {
   local r sec
   for r in 'GO|' 'proj [name]|pick a project and go there' 'z name|jump to a folder you have visited' 'up 2|go up two folders' 'mkcd name|make a folder and enter it' \
-    'PROJECT|' 'dev|start the project you are in' 'run [script]|pick any project script' 'search text|find text in files, open in VS Code' 'envcheck|settings missing from .env' \
+    'PROJECT|' 'dev|start the project you are in' 'run [script]|pick any project script' 'search text|find text in files, open in VS Code' 'envcheck|settings missing from .env' 'side dev|run it next to this window' 'get url|call an API, coloured JSON' \
     'LOOK|' 'll|details with icons and git state' 'lt|folder tree' 'show file|view an image, Markdown or code' 'changes|coloured git diff' 'monitor|live system graphs, q to exit' \
     'FILES|' 'del file|move to Trash' 'bak file|make a dated copy' 'extract file.zip|unpack an archive' 'big|largest folders here' 'nodeclean|delete old node_modules, asks first' 'cpath [file]|copy the full path' 'copy file|copy the contents' \
-    'GIT|' 'branch|pick a branch and switch' 'save message|commit everything, asks first' 'undo|take back the last commit, keep changes' 'push|push this branch, asks first' 'pull|get the latest changes' 'repos|state of all your projects' 'web|open the repo page' 'ignore file|add to .gitignore' \
+    'GIT|' 'branch|pick a branch and switch' 'save [message]|commit everything; no message = Claude suggests one' 'commits|browse history with a preview' 'standup [days]|what you committed since yesterday' 'undo|take back the last commit, keep changes' 'push|push this branch, asks first' 'pull|get the latest changes' 'repos|state of all your projects' 'web|open the repo page' 'ignore file|add to .gitignore' \
     'DOCKER|' 'dps|running containers' 'dlogs [name]|follow logs' 'dsh [name]|open a shell inside' \
     'SYSTEM|' 'ports|what is listening on which port' 'killport 3000|stop what is using a port' 'fkill|pick a process to stop' 'serve [port]|share this folder in your browser' 'localip|your address on this network' 'sysinfo|system panel' 'apt install x|install software' \
-    'HELP|' 'ask question|ask Claude in plain English' 'tldr tar|short examples for a command' \
-    'OTHER|' 'note text|save a note; note shows them all' 'remind 10m tea|notification later' 'nvm install 22|add a Node version (switches by itself)' 'theme warm/classic|switch colours' \
+    'HELP|' 'ask question|ask Claude in plain English' 'why|explain why the last command failed' 'explain command|what a command would do' 'tldr tar|short examples for a command' \
+    'OTHER|' 'note text|save a note; note shows them all' 'remind 10m tea|notification later' 'awake 2h|stop the Mac sleeping' 'nvm install 22|add a Node version (switches by itself)' 'theme warm/classic|switch colours' \
     'KEYS|' 'features git|search this list' 'Tab|pick completions from a list' 'Ctrl+R|search history' 'Ctrl+T|find a file' 'Option+C|find a folder' 'Esc Esc|add sudo'; do
     if [[ -n $1 ]]; then
       [[ $r == *'|' ]] && { sec=${(L)r%|}; continue }
@@ -180,7 +182,7 @@ show() {            # show an image, Markdown or code file nicely
   [[ -f $1 ]] || { print "usage: show photo.png | README.md | app.js"; return 1 }
   case ${1:l} in
     *.png|*.jpg|*.jpeg|*.gif|*.webp|*.heic|*.pdf)
-      [[ $TERM_PROGRAM == iTerm.app ]] || { print "Images only show in iTerm2"; return 1 }
+      [[ $TERM_PROGRAM == iTerm.app ]] || { qlmanage -p "$1" >/dev/null 2>&1; return 0 }     # a preview window; Space or Esc closes it
       printf '\e]1337;File=inline=1;width=auto;height=60%%;preserveAspectRatio=1:%s\a\n' "$(base64 -i "$1" | tr -d '\n')" ;;
     *.md|*.markdown) TERM=screen-256color CLICOLOR_FORCE=1 COLORTERM=truecolor glow -s dark -w $(( COLUMNS < 100 ? COLUMNS : 100 )) "$1" </dev/null | command cat ;;
     *) bat --style=numbers,header "$1" ;;
@@ -265,7 +267,7 @@ search() {
 # --- Git: save and undo -----------------------------------------------------
 save() {            # commit everything, after showing it and asking (never pushes)
   local root f; root=$(git rev-parse --show-toplevel) || return 1
-  (( $# )) || { print "usage: save what I changed"; return 1 }
+  local msg="$*"
   [[ -n $(git -C $root status --porcelain) ]] || { print "Nothing to save"; return 0 }
   local -a risky
   for f in ${(0)"$(git -C $root ls-files -z --others --exclude-standard)"}; do
@@ -278,8 +280,14 @@ save() {            # commit everything, after showing it and asking (never push
     print -P "%F{red}Stopped: these look like secrets. Add them to .gitignore first:%f"; print -rl -- "  "$^risky; return 1
   fi
   git -C $root status --short
+  if [[ -z $msg ]]; then
+    read -q "?Send these changes to Claude to suggest a message? [y/N] " || { print; print "Or write your own: save what I changed"; return 1 }; print
+    msg=$({ git -C $root status --short; git -C $root diff HEAD } | head -c 30000 | _ut_claude "Write a git commit message for the changes on stdin: one line, at most 65 characters, imperative mood, no quotes, no trailing full stop. Reply with only that line.") || return 1
+    msg=${msg%%$'\n'*}; [[ -n $msg ]] || { print "No suggestion came back"; return 1 }
+    print -P "%B${msg//\%/%%}%b"
+  fi
   read -q "?Save all of this on $(git branch --show-current)? [y/N] " || { print; return 1 }
-  print; git -C $root add -A && git -C $root commit -m "$*"
+  print; git -C $root add -A && git -C $root commit -m "$msg"
 }
 undo() {            # take back the last commit, keeping the changes
   git rev-parse -q --verify HEAD~1 >/dev/null 2>&1 || { print "No earlier commit to go back to"; return 1 }
@@ -374,6 +382,70 @@ nodeclean() {       # free disk space: pick node_modules folders to delete
   print -rl -- $picks
   read -q "?Delete these? You can reinstall them later. [y/N] " || { print; return 1 }; print
   for p in $picks; do command rm -rf -- "$p" && print -r -- "Deleted $p"; done
+}
+
+# --- Claude helpers (can only read what they're given, never run anything) --
+_ut_claude() {      # _ut_claude PROMPT < extra text
+  local err=$(mktemp) rc
+  command claude -p "$1" --tools "" 2>$err; rc=$?
+  (( rc )) && command cat $err >&2
+  command rm -f $err; return $rc
+}
+_ut_explain() {     # what a command would do, without running it
+  (( $# )) || { print "usage: explain tar -xzvf file.tgz   (put quotes around pipes)"; return 1 }
+  _ut_claude "Explain this macOS zsh command in at most 5 short plain-text lines, one per part. End with a line starting 'Risk:' saying what it could change or delete. Command: $*" </dev/null
+}
+alias explain='noglob _ut_explain'
+why() {             # run the last command again and have Claude explain the error
+  local c=$_ut_prev out
+  [[ -n $c && $c != why* ]] || { print "Run a command first, then type: why"; return 1 }
+  print -r -- "Last command: $c"
+  read -q "?Run it again and send its output to Claude? [y/N] " || { print; return 1 }; print
+  out=$( (eval "$c") 2>&1 </dev/null | tail -80)
+  print -r -- "$out" | _ut_claude "This command gave a problem on macOS zsh: $c
+Its output is on stdin. In plain text, at most 6 short lines: what went wrong, then the exact fix."
+}
+
+# --- Side by side, history, summaries, APIs ----------------------------------
+side() {            # run something next to this: a split in iTerm2, a window in Terminal
+  local c="cd ${(q)PWD}"; (( $# )) && c+=" && $*"
+  if [[ $TERM_PROGRAM == iTerm.app ]]; then
+    osascript -e 'on run a' -e 'tell application "iTerm" to tell current session of current window' \
+      -e 'set s to (split vertically with same profile)' -e 'tell s to write text (item 1 of a)' -e 'end tell' -e 'end run' -- "$c" >/dev/null
+  else osascript -e 'on run a' -e 'tell application "Terminal" to do script (item 1 of a)' -e 'end run' -- "$c" >/dev/null; fi
+}
+commits() {         # browse commits with a preview; Enter shows the whole one
+  local h; git rev-parse --git-dir >/dev/null || return 1
+  h=$(git log --color=always --format='%C(yellow)%h%C(reset) %s %C(brightblack)%an, %ar' "$@" | fzf --ansi --no-sort --prompt='commit> ' \
+    --preview 'git show --color=always --stat --patch {1} | delta --syntax-theme=ansi' --preview-window='down,60%') || return 0
+  git show --color=always ${h%% *} | delta --syntax-theme=ansi --line-numbers
+}
+standup() {         # your commits since yesterday (since Friday, on a Monday)
+  local since='yesterday 00:00' d out me; [[ $(date +%u) == 1 ]] && since='3 days ago 00:00'
+  [[ -n $1 ]] && since="$1 days ago 00:00"
+  local -i n=0
+  for d in ~/Development/*(N/); do
+    [[ -e $d/.git ]] || continue
+    me=$(git -C $d config user.email) || continue
+    out=$(git -C $d --no-pager log --all --no-merges --since="$since" --author="$me" --format='  %s  (%ar)' 2>/dev/null)
+    [[ -n $out ]] && { print -P "%B%F{$_ut_user}${d:t}%f%b"; print -r -- "$out"; (( ++n )) }
+  done
+  (( n )) || print "No commits since $since"
+}
+_ut_get() {         # get localhost:3000/api/users [jq filter]
+  [[ -n $1 ]] || { print "usage: get localhost:3000/api/users [.name]"; return 1 }
+  local u=$1 f=$(mktemp) info
+  [[ $u == *://* ]] || { [[ $u == (localhost|127.*|192.168.*|10.*)* ]] && u=http://$u || u=https://$u }
+  info=$(curl -sSL --max-time 30 -o $f -w '%{http_code}  %{time_total}s  %{content_type}' -- "$u") || { command rm -f $f; return 1 }
+  [[ $info == [23]* ]] && print -P "%F{green}${info//\%/%%}%f" || print -P "%F{red}${info//\%/%%}%f"
+  jq -C "${2:-.}" $f 2>/dev/null || head -c 4000 $f; print; command rm -f $f
+}
+alias get='noglob _ut_get'
+awake() {           # keep the Mac awake: awake, or awake 2h
+  [[ -z $1 || $1 == <1->[smh] ]] || { print "usage: awake 2h"; return 1 }
+  local -i s=0; case $1 in *s) s=${1%s} ;; *m) s=$(( ${1%m} * 60 )) ;; *h) s=$(( ${1%h} * 3600 )) ;; esac
+  print "Staying awake${1:+ for $1}. Press Ctrl+C to stop."
+  if (( s )); then caffeinate -di -t $s; else caffeinate -di; fi
 }
 
 # --- Help and small conveniences --------------------------------------------
