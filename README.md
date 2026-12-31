@@ -13,9 +13,6 @@ cd ~/Development/mac-terminal
 ./install.sh
 ```
 
-This repo is private, so git will ask you to sign in to GitHub. The password it asks for is a
-[personal access token](https://github.com/settings/tokens), not your GitHub password.
-
 Then open iTerm2 and type `features`. In Vim, press Space then `?`.
 
 The installer is safe to run again. Anything it replaces is saved in `~/.terminal-backup`.
