@@ -56,13 +56,23 @@ The installer is safe to run again. Anything it replaces is saved in `~/.termina
 
 If iTerm2 opens with a different look: Settings → Profiles → Ubuntu → Other Actions → Set as Default.
 
+## The clever bits
+
+- **Plain English to a command.** Type `show the 3 biggest files here`, press **Ctrl+G**, and it becomes the right
+  command. Nothing runs until you press Enter.
+- **`rewind`** goes back in time, even if you never committed. Projects in `~/Development` are snapshotted every
+  5 minutes while you work and kept for 7 days in `~/.local/share/rewind`, separate from your own git history.
+  Ignored files, `.env` files, keys and `node_modules` are left out. To turn it off, put `_ut_rewind=off` in
+  `~/.config/ubuntu-terminal.local.zsh`.
+- **`phone`** shows a code to scan, which opens the site you're building on your phone.
+
 ## iTerm2 or Apple's Terminal?
 
 Both get the same colours, prompt, commands and icons. Only iTerm2 has the status bar, the project name in
 the corner, Cmd+arrow keys, and full `theme classic` colours. `show` opens images in the window in iTerm2 and in a
 preview in Terminal, and `side` opens a split in iTerm2 and a new window in Terminal.
 
-`ask`, `why`, `explain` and `save` without a message use [Claude Code](https://claude.com/claude-code), which you
+Ctrl+G, `please`, `ask`, `why`, `explain` and `save` without a message use [Claude Code](https://claude.com/claude-code), which you
 install and sign in to separately. Everything else works without it.
 
 ## Change something

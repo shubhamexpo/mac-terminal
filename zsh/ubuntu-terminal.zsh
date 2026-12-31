@@ -140,6 +140,7 @@ bak() { [[ -e $1 ]] || { print "usage: bak file"; return 1 }; local t="${1%/}.$(
 features() {
   local r sec
   for r in 'GO|' 'proj [name]|pick a project and go there' 'z name|jump to a folder you have visited' 'up 2|go up two folders' 'mkcd name|make a folder and enter it' \
+    'MAGIC|' 'Ctrl+G|turn plain English into a command' 'please do x|same, as a command' 'rewind [file]|go back in time, even without commits' 'snap|save a snapshot now' 'phone [port]|open your dev site on your phone' 'qr text|make a QR code' \
     'PROJECT|' 'dev|start the project you are in' 'run [script]|pick any project script' 'search text|find text in files, open in VS Code' 'envcheck|settings missing from .env' 'side dev|run it next to this window' 'get url|call an API, coloured JSON' \
     'LOOK|' 'll|details with icons and git state' 'lt|folder tree' 'show file|view an image, Markdown or code' 'changes|coloured git diff' 'monitor|live system graphs, q to exit' \
     'FILES|' 'del file|move to Trash' 'bak file|make a dated copy' 'extract file.zip|unpack an archive' 'big|largest folders here' 'nodeclean|delete old node_modules, asks first' 'cpath [file]|copy the full path' 'copy file|copy the contents' \
@@ -247,7 +248,9 @@ run() {             # run a package.json script; no name = pick from a list
     read -q "?Packages aren't installed. Run $pm install first? [y/N] " && { print; (cd $root && $pm install) || return 1 }; print
   fi
   print -P "%F{8}$pm run $s%f"
-  if [[ $pm == npm ]] && (( $# )); then (cd $root && npm run $s -- "$@"); else (cd $root && $pm run $s "$@"); fi
+  local sp=; [[ $_ut_rewind != off && $PWD == ~/Development/* ]] && { ( trap 'kill $! 2>/dev/null; exit' TERM; while true; do sleep 300 & wait $!; _ut_snap; done ) >/dev/null 2>&1 </dev/null &!; sp=$! }
+  { if [[ $pm == npm ]] && (( $# )); then (cd $root && npm run $s -- "$@"); else (cd $root && $pm run $s "$@"); fi
+  } always { [[ -n $sp ]] && kill $sp 2>/dev/null }
 }
 dev() {             # start the project you're in
   local root s; root=$(_ut_js_root) || return 1
@@ -446,6 +449,95 @@ awake() {           # keep the Mac awake: awake, or awake 2h
   local -i s=0; case $1 in *s) s=${1%s} ;; *m) s=$(( ${1%m} * 60 )) ;; *h) s=$(( ${1%h} * 3600 )) ;; esac
   print "Staying awake${1:+ for $1}. Press Ctrl+C to stop."
   if (( s )); then caffeinate -di -t $s; else caffeinate -di; fi
+}
+
+# --- Plain English to a command: type it, then press Ctrl+G -----------------
+_ut_to_cmd() {      # prints one command; nothing is ever run here
+  local r
+  r=$(_ut_claude "Turn this request into one zsh command for macOS (BSD tools; also available: rg, fzf, jq, bat, eza, ffmpeg if installed, git, brew). Current folder: ${PWD:t}. Prefer safe options, and moving to Trash with /usr/bin/trash over rm. Reply with only the command on a single line: no explanation, no backticks. If it can't be done, reply with # and a short reason. Request: $1" </dev/null) || return 1
+  r=${r//\`\`\`(zsh|bash|sh|)/}; r=${r##[[:space:]]#}; r=${r%%[[:space:]]#}
+  print -rn -- "${r//$'\n'/; }"
+}
+_ut_english() {
+  [[ -n ${BUFFER// /} ]] || { zle -M "Type what you want in plain English, then press Ctrl+G"; return 0 }
+  local r; zle -R "Asking Claude..."
+  if r=$(setopt extendedglob; _ut_to_cmd "$BUFFER" 2>/dev/null) && [[ -n $r ]]; then
+    zle split-undo; BUFFER=$r; CURSOR=$#BUFFER; zle -M "Check it, then press Enter to run. Ctrl+_ brings your words back."
+  else zle -M "Claude couldn't answer. Are you online and signed in?"; fi
+}
+if [[ -o interactive ]]; then zle -N _ut_english; bindkey '^G' _ut_english; fi
+_ut_please() {      # please find the biggest files  -> puts the command on your prompt
+  (( $# )) || { print "usage: please find files changed today"; return 1 }
+  local r; r=$(setopt extendedglob; _ut_to_cmd "$*") && [[ -n $r ]] && print -rz -- "$r"
+}
+alias please='noglob _ut_please'
+
+# --- Rewind: automatic snapshots of your projects, even without commits ------
+# Kept for 7 days in ~/.local/share/rewind. Your own git history is never touched.
+# To turn it off: put  _ut_rewind=off  in ~/.config/ubuntu-terminal.local.zsh
+_ut_snap_env() {    # sets root and gd in the caller
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  gd=~/.local/share/rewind/${root//\//%}.git
+}
+_ut_snap() (
+  local root gd tree last c old r; _ut_snap_env || return 1
+  if [[ ! -d $gd ]]; then
+    mkdir -p -m 700 ~/.local/share/rewind; git init -q --bare "$gd"
+    print -rl -- node_modules '.env*' '*.pem' '*.key' '*.p12' '*.keystore' '*recovery*code*' 'credentials*' '*.rdb' '*.dump' '*.sqlite*' '*.zip' '*.dmg' '*.mp4' '*.mov' dist build .next > "$gd/info/exclude"
+  fi
+  local name=$(git -C "$root" branch --show-current 2>/dev/null)
+  export GIT_DIR=$gd GIT_WORK_TREE=$root; cd -q "$root" || return 1
+  git add -A 2>/dev/null; tree=$(git write-tree) || return 1
+  last=$(git for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/snaps)
+  [[ -n $last && $(git rev-parse "$last^{tree}") == $tree ]] && return 0
+  c=$(GIT_AUTHOR_NAME=rewind GIT_AUTHOR_EMAIL=rewind@localhost GIT_COMMITTER_NAME=rewind GIT_COMMITTER_EMAIL=rewind@localhost git commit-tree $tree -m "${name:-no branch}") || return 1
+  git update-ref refs/snaps/$EPOCHSECONDS $c
+  old=0; for r in $(git for-each-ref --format='%(refname)' refs/snaps); do
+    (( ${r:t} < EPOCHSECONDS - 604800 )) && git update-ref -d $r && old=1; done
+  (( old )) && git gc -q --prune=now 2>/dev/null
+  return 0
+)
+snap() { git rev-parse --git-dir >/dev/null && _ut_snap && print "Snapshot saved. To go back: rewind" }
+typeset -gA _ut_snap_at
+_ut_snap_auto() {   # at most every 5 minutes, in the background, only in ~/Development
+  [[ $_ut_rewind != off && $PWD == ~/Development/* ]] || return 0
+  local p=${${PWD#~/Development/}%%/*}
+  (( EPOCHSECONDS - ${_ut_snap_at[$p]:-0} >= 300 )) || return 0
+  _ut_snap_at[$p]=$EPOCHSECONDS; _ut_snap >/dev/null 2>&1 </dev/null &!
+}
+add-zsh-hook precmd _ut_snap_auto
+rewind() {          # rewind, or rewind src/file.js
+  local root gd now pick ref file=. list r; _ut_snap_env || { print "Not in a git project"; return 1 }
+  if [[ -n $1 ]]; then file=${${1:a}#$root/}; fi
+  _ut_snap || return 1
+  local -a g; g=(git --git-dir=$gd --work-tree=$root)
+  now=$($g for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/snaps)
+  list=$(for r in ${(f)"$($g for-each-ref --sort=-refname --format='%(refname)' refs/snaps)"}; do
+    [[ $r == $now ]] && continue
+    [[ -n $1 ]] && ! $g cat-file -e "$r:$file" 2>/dev/null && continue
+    $g diff --quiet --diff-filter=d $now $r -- $file && continue      # nothing would change
+    print -r -- "${r}"$'\t'"$(strftime '%a %d %b %H:%M:%S' ${r:t})  $($g log -1 --format='%ar on %s' $r)  $($g diff --shortstat --diff-filter=d $now $r -- $file)"
+  done)
+  [[ -n $list ]] || { print "No earlier version yet. Snapshots are saved every 5 minutes while you work."; return 0 }
+  pick=$(print -r -- "$list" | fzf --delimiter='\t' --with-nth=2 --no-sort --prompt='go back to> ' --header='green = comes back, red = goes away' --preview-window='down,65%' \
+    --preview "git --git-dir=${(qq)gd} diff --color=always --diff-filter=d ${now} {1} -- ${(qq)file} | delta --syntax-theme=ansi") || return 0
+  ref=${pick%%$'\t'*}
+  read -q "?Put ${file/#%./all files} back to $(strftime '%H:%M:%S on %a' ${ref:t})? You can rewind this too. [y/N] " || { print; return 1 }; print
+  (cd -q $root && $g checkout -q $ref -- $file) && print "Done. Files created since then were kept."
+}
+
+# --- Open your dev site on your phone ---------------------------------------
+qr() { (( $# )) || { print "usage: qr https://example.com"; return 1 }; print -rn -- "$*" | qrencode -t ANSIUTF8 -m 2 }
+phone() {           # phone, or phone 3000
+  local p=$1 ip l; ip=$(localip)
+  [[ $ip == <->.* ]] || { print "Connect to Wi-Fi first"; return 1 }
+  if [[ -z $p ]]; then for p in 3000 5173 4321 8080 4200 8000 3001 ''; do [[ -n $p ]] && lsof -nP -tiTCP:$p -sTCP:LISTEN >/dev/null && break; done; fi
+  [[ -n $p ]] || { print "No dev site is running. Start one, or give the port: phone 3000"; return 1 }
+  l=$(lsof -nP -iTCP:$p -sTCP:LISTEN 2>/dev/null) || { print "Nothing is running on port $p"; return 1 }
+  if [[ $l != *'*:'$p* && $l != *$ip:$p* ]]; then
+    print "Port $p only answers this Mac. Restart it so your phone can reach it, usually: dev --host"; return 1
+  fi
+  qr "http://$ip:$p"; print "http://$ip:$p   (phone must be on the same Wi-Fi)"
 }
 
 # --- Help and small conveniences --------------------------------------------
