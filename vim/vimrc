@@ -1,0 +1,173 @@
+" Simple Vim setup. Colours: ~/.vim/colors/ubuntu-warm.vim
+set nocompatible
+filetype plugin indent on
+syntax on
+
+" --- Look ---
+if $COLORTERM =~# 'truecolor\|24bit' || $TERM_PROGRAM ==# 'iTerm.app'
+  set termguicolors
+endif
+set background=dark
+silent! colorscheme ubuntu-warm
+set number cursorline
+set scrolloff=5                 " keep some lines visible around the cursor
+set linebreak                   " wrap long lines at words
+set showcmd noshowmode shortmess+=I
+let &t_SI = "\e[6 q"            " bar cursor when typing, block otherwise
+let &t_EI = "\e[2 q"
+
+" --- Status line ---
+let g:mode_names = {'n':'NORMAL','i':'INSERT','v':'VISUAL','V':'V-LINE',"\<C-v>":'V-BLOCK','R':'REPLACE','c':'COMMAND','t':'TERMINAL'}
+set laststatus=2
+set statusline=%#StMode#\ %{get(g:mode_names,mode(),mode())}\ %#StFile#\ %f%{&modified?'\ [unsaved]':''}%r\ %#StatusLine#%=%{&filetype}\ \ line\ %l/%L,\ col\ %c\ 
+
+" --- Editing ---
+set mouse=a
+set clipboard=unnamed           " share copy and paste with the Mac
+set backspace=indent,eol,start
+set expandtab shiftwidth=2 softtabstop=2 tabstop=4 autoindent
+set ignorecase smartcase incsearch hlsearch
+set wildmenu wildmode=longest:full,full
+set splitright splitbelow
+set hidden autoread
+set directory=~/.vim/swap//          " keep swap files out of projects
+set ttimeout ttimeoutlen=30     " no lag after Esc
+
+" --- Undo that survives closing the file (never kept for secrets) ---
+set undofile undodir=~/.vim/undo
+augroup my_vim
+  autocmd!
+  autocmd BufNewFile,BufReadPre .env*,*.pem,*.key,*recovery*code* setlocal noundofile noswapfile
+  autocmd FileType gitcommit setlocal spell textwidth=72 noundofile
+  autocmd FileType markdown,text setlocal spell
+  " reopen files where you left off
+  autocmd BufReadPost * if &filetype !=# 'gitcommit' && line("'\"") > 1 && line("'\"") <= line('$') | execute "normal! g`\"" | endif
+augroup END
+
+" --- Shortcuts ---
+nnoremap <silent> <C-s> :update<CR>
+inoremap <silent> <C-s> <Esc>:update<CR>gi
+vnoremap <silent> <C-s> <Esc>:update<CR>gv
+nnoremap <silent> <C-q> :confirm quit<CR>
+inoremap <silent> <C-q> <Esc>:confirm quit<CR>
+nnoremap <silent> <Esc><Esc> :nohlsearch<CR>
+
+" =============================================================================
+" Extra features. Press Space then ? inside Vim for the list.
+" =============================================================================
+let mapleader = ' '
+set signcolumn=yes updatetime=300
+set list listchars=tab:»\ ,trail:·,leadmultispace:│\      " indent guides
+let g:gitgutter_map_keys = 0
+silent! packadd comment
+execute 'set runtimepath+=' . (isdirectory('/opt/homebrew') ? '/opt/homebrew' : '/usr/local') . '/opt/fzf'
+let g:fzf_layout = {'window': {'width': 0.9, 'height': 0.7}}
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3
+let g:netrw_winsize = 25
+
+" --- Git branch in the status line, and the project folder ---
+function! s:Project() abort
+  if &buftype !=# '' | return | endif
+  let l:dir = expand('%:p:h')
+  if !isdirectory(l:dir) | let l:dir = getcwd() | endif
+  let l:out = systemlist('git -C ' . shellescape(l:dir) . ' rev-parse --show-toplevel --abbrev-ref HEAD 2>/dev/null')
+  let b:root = len(l:out) > 0 && isdirectory(l:out[0]) ? l:out[0] : getcwd()
+  let b:branch = len(l:out) > 1 && l:out[1] !=# 'HEAD' ? l:out[1] : ''
+endfunction
+function! s:Root() abort
+  return get(b:, 'root', getcwd())
+endfunction
+augroup my_vim_project
+  autocmd!
+  autocmd BufEnter,BufFilePost,FocusGained * call s:Project()
+augroup END
+set statusline=%#StMode#\ %{get(g:mode_names,mode(),mode())}\ %#StFile#\ %f%{&modified?'\ [unsaved]':''}%r\ %#StatusLine#%{get(b:,'branch','')!=#''?'('.b:branch.')':''}%=%{&filetype}\ \ line\ %l/%L,\ col\ %c\ 
+
+" --- Find files, text and open files ---
+function! s:Files() abort
+  call fzf#run(fzf#wrap({'source': "rg --files --hidden -g '!.git'", 'dir': s:Root(), 'sink': 'edit',
+    \ 'options': ['--prompt', 'file> ', '--preview', 'bat --style=numbers --color=always --line-range=:200 {}']}))
+endfunction
+function! s:OpenHit(line) abort
+  let l:m = matchlist(a:line, '^\(.\{-}\):\(\d\+\):\(\d\+\):')
+  if empty(l:m) | return | endif
+  execute 'edit' fnameescape(s:hit_root . '/' . l:m[1])
+  call cursor(str2nr(l:m[2]), str2nr(l:m[3]))
+  normal! zz
+endfunction
+function! s:Search(text) abort
+  if a:text ==# '' | return | endif
+  let s:hit_root = s:Root()
+  call fzf#run(fzf#wrap({'source': 'rg --column --line-number --with-filename --no-heading --color=always --smart-case --fixed-strings -- ' . shellescape(a:text) . ' .',
+    \ 'dir': s:hit_root, 'sink': function('s:OpenHit'),
+    \ 'options': ['--ansi', '--delimiter', ':', '--prompt', 'found> ', '--preview', 'bat --style=numbers --color=always --highlight-line {2} {1}', '--preview-window', 'up,55%,+{2}/2']}))
+endfunction
+function! s:Buffers() abort
+  let l:names = map(getbufinfo({'buflisted': 1}), 'v:val.bufnr . "\t" . (v:val.name ==# "" ? "[new]" : fnamemodify(v:val.name, ":~:."))')
+  call fzf#run(fzf#wrap({'source': l:names, 'sink': {l -> execute('buffer ' . split(l, "\t")[0])}, 'options': ['--prompt', 'open> ']}))
+endfunction
+nnoremap <silent> <C-p>     :call <SID>Files()<CR>
+nnoremap <silent> <leader>f :call <SID>Search(input('Search project: '))<CR>
+nnoremap <silent> <leader>w :call <SID>Search(expand('<cword>'))<CR>
+nnoremap <silent> <leader>b :call <SID>Buffers()<CR>
+nnoremap <silent> <leader>e :Lexplore<CR>
+
+" --- Editing helpers ---
+nmap <silent> <leader>/ gcc
+xmap <silent> <leader>/ gc
+nnoremap <silent> <S-Up>   :move .-2<CR>
+nnoremap <silent> <S-Down> :move .+1<CR>
+xnoremap <silent> <S-Up>   :move '<-2<CR>gv
+xnoremap <silent> <S-Down> :move '>+1<CR>gv
+xnoremap < <gv
+xnoremap > >gv
+inoremap {<CR> {<CR>}<Esc>O
+nnoremap <leader>r :%s/\<<C-r><C-w>\>//gc<Left><Left><Left>
+" Tab completes the word being typed, or indents
+inoremap <expr> <Tab>   pumvisible() ? "\<C-n>" : (col('.') > 1 && getline('.')[col('.')-2] =~# '\k' ? "\<C-n>" : "\<Tab>")
+inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<S-Tab>"
+inoremap <expr> <CR>    pumvisible() ? "\<C-y>" : "\<CR>"
+set completeopt=menuone,noinsert complete=.,w,b,u
+
+" Format with the project's own Prettier
+function! s:Format() abort
+  let l:bin = findfile('node_modules/.bin/prettier', expand('%:p:h') . ';')
+  if l:bin ==# '' | echo 'This project has no Prettier installed' | return | endif
+  let l:out = systemlist(shellescape(fnamemodify(l:bin, ':p')) . ' --stdin-filepath ' . shellescape(expand('%:p')) . ' 2>&1', getline(1, '$'))
+  if v:shell_error | echohl ErrorMsg | echo get(l:out, 0, 'Prettier failed') | echohl None | return | endif
+  let l:view = winsaveview()
+  call setline(1, l:out)
+  if line('$') > len(l:out) | silent execute (len(l:out) + 1) . ',$delete _' | endif
+  call winrestview(l:view)
+  echo 'Formatted'
+endfunction
+nnoremap <silent> <leader>p :call <SID>Format()<CR>
+
+" --- Git changes in this file ---
+nmap ]c <Plug>(GitGutterNextHunk)
+nmap [c <Plug>(GitGutterPrevHunk)
+nmap <leader>d <Plug>(GitGutterPreviewHunk)
+nmap <leader>u <Plug>(GitGutterUndoHunk)
+
+" --- Terminal below, windows, cheat sheet ---
+nnoremap <silent> <leader>t :botright terminal ++rows=12<CR>
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+function! s:CloseOnKey(id, key) abort
+  " Vim also sends internal events here, such as 'idle'; only real keys close it
+  if strpart(a:key, 0, 2) ==# "\x80\xfd" | return 0 | endif
+  call popup_close(a:id)
+  return 1
+endfunction
+function! s:Help() abort
+  call popup_create([
+    \ 'FIND', '  Ctrl+P        find a file', '  Space f       search text in the project', '  Space w       search the word under the cursor', '  Space b       switch between open files', '  Space e       file tree on or off', '',
+    \ 'EDIT', '  Space /       comment on or off', '  Space r       replace this word in the file', '  Space p       format with Prettier', '  Shift+Up/Down move the line', '  Tab           complete the word', '',
+    \ 'GIT', '  ]c  [c        next, previous change', '  Space d       show what changed here', '  Space u       undo this change', '',
+    \ 'OTHER', '  Ctrl+S Ctrl+Q save, quit', '  Space t       terminal (type exit to close)', '  Ctrl+H/J/K/L  move between windows', '', 'Press any key to close'],
+    \ {'title': ' Shortcuts ', 'border': [], 'padding': [0, 2, 0, 2], 'borderchars': ['─','│','─','│','╭','╮','╯','╰'], 'borderhighlight': ['Statement'], 'highlight': 'Normal', 'filter': function('s:CloseOnKey')})
+endfunction
+nnoremap <silent> <leader>? :call <SID>Help()<CR>

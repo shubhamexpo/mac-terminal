@@ -1,0 +1,56 @@
+{
+  "logo": {
+    "source": "ubuntu_small",
+    "color": {
+      "1": "38;2;233;84;32",
+      "2": "38;2;233;84;32"
+    },
+    "padding": {
+      "top": 1,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": " "
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "\u001b[1mWelcome back, shubham\u001b[0m"
+    },
+    "break",
+    {
+      "type": "os",
+      "key": "OS      ",
+      "keyColor": "38;2;255;127;80"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU     ",
+      "keyColor": "38;2;255;127;80"
+    },
+    {
+      "type": "memory",
+      "key": "Memory  ",
+      "keyColor": "38;2;255;127;80"
+    },
+    {
+      "type": "disk",
+      "key": "Disk    ",
+      "keyColor": "38;2;255;127;80",
+      "folders": "/",
+      "format": "{size-used} / {size-total} ({size-percentage})"
+    },
+    {
+      "type": "battery",
+      "key": "Battery ",
+      "keyColor": "38;2;255;127;80",
+      "format": "{capacity} ({status})"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime  ",
+      "keyColor": "38;2;255;127;80"
+    }
+  ]
+}
