@@ -1,6 +1,6 @@
 # Mac terminal
 
-My iTerm2, zsh and Vim setup: Ubuntu purple with orange and sand.
+My iTerm2, Apple Terminal, zsh and Vim setup: Ubuntu purple with orange and sand.
 
 ![Terminal showing the welcome panel, the state of every project, and the git branch in the prompt](screenshots/terminal.png)
 
@@ -35,11 +35,16 @@ cd ~/Development/mac-terminal
 ./install.sh
 ```
 
-Then open iTerm2 and type `features`. In Vim, press Space then `?`.
+Then open iTerm2 or Apple's Terminal and type `features`. In Vim, press Space then `?`.
 
 The installer is safe to run again. Anything it replaces is saved in `~/.terminal-backup`.
 
 If iTerm2 opens with a different look: Settings → Profiles → Ubuntu → Other Actions → Set as Default.
+
+## iTerm2 or Apple's Terminal?
+
+Both get the same colours, prompt, commands and icons. Only iTerm2 has the status bar, the project name in
+the corner, images with `show`, alerts when long commands finish, Cmd+arrow keys, and full `theme classic` colours.
 
 ## Change something
 
@@ -67,6 +72,7 @@ _ut_name='shubham@work'
 | `Brewfile` | Apps, fonts and tools to install |
 | `zsh/` | Prompt, colours, commands and shortcuts |
 | `iterm2/` | The Ubuntu and Ubuntu Classic profiles |
+| `terminal/` | The Ubuntu profile for Apple's Terminal |
 | `vim/` | Vim settings and colours |
 | `fastfetch/`, `btop/` | Welcome panel and system monitor |
 | `screenshots/` | Pictures for this page |

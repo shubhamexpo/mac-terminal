@@ -97,6 +97,21 @@ if (( ! FILES_ONLY )); then
   fi
 fi
 
+if (( ! FILES_ONLY )); then
+  step "Apple's Terminal"
+  has_profile() { [[ "$(osascript -e 'tell application "Terminal" to exists settings set "Ubuntu"' 2>/dev/null)" == true ]]; }
+  if ! has_profile; then
+    open -a Terminal terminal/Ubuntu.terminal      # imports it, and opens a window with it
+    for _ in 1 2 3 4 5 6 7 8 9 10; do has_profile && break; sleep 0.5; done
+  fi
+  if has_profile && osascript -e 'tell application "Terminal"' -e 'set default settings to settings set "Ubuntu"' \
+       -e 'set startup settings to settings set "Ubuntu"' -e 'end tell' >/dev/null 2>&1; then
+    echo "  Ubuntu is the default profile"
+  else
+    echo "  To finish: Terminal > Settings > Profiles > Ubuntu > Default"
+  fi
+fi
+
 step "Done"
 [[ -d "$BACKUP" ]] && echo "Replaced files are saved in ${BACKUP/#$HOME/~}"
-echo "Open a new iTerm2 window and type: features"
+echo "Open a new iTerm2 or Terminal window and type: features"

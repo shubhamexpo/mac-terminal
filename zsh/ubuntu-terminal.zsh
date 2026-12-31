@@ -36,6 +36,7 @@ _ut_apply $_ut_now
 
 # --- Prompt: user@host:folder (branch*)$ ------------------------------------
 setopt prompt_subst
+[[ $COLORTERM == (truecolor|24bit) || $TERM_PROGRAM == iTerm.app ]] || zmodload zsh/nearcolor     # older Macs: closest of 256 colours
 ZSH_THEME_GIT_PROMPT_PREFIX=' ('
 ZSH_THEME_GIT_PROMPT_SUFFIX=')'
 ZSH_THEME_GIT_PROMPT_DIRTY='*'
@@ -89,8 +90,8 @@ if [[ -o interactive && -t 0 ]]; then
 fi
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"       # z <part-of-folder-name>
 
-# --- Welcome panel in new iTerm2 windows (delete this block to turn it off) -
-if [[ -o interactive && -t 1 && $TERM_PROGRAM == iTerm.app && $SHLVL -eq 1 ]] && (( $+commands[fastfetch] )); then
+# --- Welcome panel in new windows (delete this block to turn it off) -
+if [[ -o interactive && -t 1 && $TERM_PROGRAM == (iTerm.app|Apple_Terminal) && $SHLVL -eq 1 ]] && (( $+commands[fastfetch] )); then
   fastfetch
 fi
 

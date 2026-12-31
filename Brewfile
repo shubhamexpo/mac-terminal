@@ -1,7 +1,8 @@
 # Terminal and fonts
 cask "iterm2"
 cask "font-jetbrains-mono"
-cask "font-meslo-lg-nerd-font"   # draws the file icons
+cask "font-meslo-lg-nerd-font"          # file icons in iTerm2
+cask "font-jetbrains-mono-nerd-font"   # file icons in Apple's Terminal
 
 # Shell
 brew "fzf"
