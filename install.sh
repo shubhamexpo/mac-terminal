@@ -1,16 +1,19 @@
 #!/bin/bash
 # Sets up the terminal on a Mac. Safe to run again: it backs up what it replaces.
 #   ./install.sh                 everything
-#   ./install.sh --files-only    only copy settings (no Homebrew, Node or iTerm2 changes)
+#   ./install.sh --no-iterm      for Apple's Terminal only, without iTerm2
+#   ./install.sh --files-only    only copy settings (no Homebrew, Node or app changes)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-FILES_ONLY=0
-case "${1:-}" in
-  "") ;;
-  --files-only) FILES_ONLY=1 ;;
-  *) echo "usage: ./install.sh [--files-only]"; exit 1 ;;
-esac
+FILES_ONLY=0 ITERM=1
+for arg in "$@"; do
+  case "$arg" in
+    --files-only) FILES_ONLY=1 ;;
+    --no-iterm) ITERM=0 ;;
+    *) echo "usage: ./install.sh [--no-iterm] [--files-only]"; exit 1 ;;
+  esac
+done
 [[ "$(uname)" == Darwin ]] || { echo "This is for macOS only."; exit 1; }
 
 BACKUP="$HOME/.terminal-backup/$(date +%Y%m%d-%H%M%S)"
@@ -38,8 +41,10 @@ if (( ! FILES_ONLY )); then
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [[ -x $b ]] && eval "$($b shellenv)"; done
   fi
+  if (( ! ITERM )); then
+    grep -vE '^cask "(iterm2|font-jetbrains-mono|font-meslo-lg-nerd-font)"' Brewfile | brew bundle --no-upgrade --file=-
   # An iTerm2 that was downloaded by hand is fine; don't install a second one
-  if [[ -d /Applications/iTerm.app ]] && ! brew list --cask iterm2 >/dev/null 2>&1; then
+  elif [[ -d /Applications/iTerm.app ]] && ! brew list --cask iterm2 >/dev/null 2>&1; then
     grep -v '^cask "iterm2"' Brewfile | brew bundle --no-upgrade --file=-
   else
     brew bundle --no-upgrade --file=Brewfile
@@ -53,7 +58,7 @@ clone https://github.com/airblade/vim-gitgutter.git "$HOME/.vim/pack/plugins/sta
 
 step "Settings"
 put zsh/ubuntu-terminal.zsh   "$HOME/.config/ubuntu-terminal.zsh"
-put iterm2/ubuntu.json        "$HOME/Library/Application Support/iTerm2/DynamicProfiles/ubuntu.json"
+(( ! ITERM )) || put iterm2/ubuntu.json "$HOME/Library/Application Support/iTerm2/DynamicProfiles/ubuntu.json"
 put vim/vimrc                 "$HOME/.vimrc"
 put vim/colors/ubuntu-warm.vim "$HOME/.vim/colors/ubuntu-warm.vim"
 put fastfetch/config.jsonc    "$HOME/.config/fastfetch/config.jsonc"
@@ -83,6 +88,7 @@ if (( ! FILES_ONLY )); then
   step "Node 22 (switched on by projects with an .nvmrc)"
   bash -c 'export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh" --no-use; [[ "$(nvm version 22)" != N/A ]] || nvm install 22 --no-progress; [[ -s "$NVM_DIR/alias/default" && "$(cat "$NVM_DIR/alias/default")" == system ]] || nvm alias default system' || echo "  Skipped. Later, run: nvm install 22"
 
+  if (( ITERM )); then
   step "iTerm2"
   if pgrep -xq iTerm2; then
     echo "  iTerm2 is open, so its app settings were left alone."
@@ -94,6 +100,7 @@ if (( ! FILES_ONLY )); then
     defaults write com.googlecode.iterm2 TerminalMargin -int 14
     defaults write com.googlecode.iterm2 TerminalVMargin -int 10
     echo "  Ubuntu is the default profile"
+  fi
   fi
 fi
 
@@ -114,4 +121,5 @@ fi
 
 step "Done"
 [[ -d "$BACKUP" ]] && echo "Replaced files are saved in ${BACKUP/#$HOME/~}"
-echo "Open a new iTerm2 or Terminal window and type: features"
+(( ITERM )) && app="iTerm2 or Terminal" || app="Terminal"
+echo "Open a new $app window and type: features"

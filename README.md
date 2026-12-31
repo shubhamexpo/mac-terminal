@@ -37,6 +37,21 @@ cd ~/Development/mac-terminal
 
 Then open iTerm2 or Apple's Terminal and type `features`. In Vim, press Space then `?`.
 
+### Only using Apple's Terminal
+
+You don't need iTerm2. Run this instead of `./install.sh`:
+
+```sh
+./install.sh --no-iterm
+```
+
+It adds an **Ubuntu** profile to Terminal and makes it the default. To add only the colours, with no other changes,
+open `terminal/Ubuntu.terminal`; the font needs `brew install --cask font-jetbrains-mono-nerd-font`.
+
+To go back to the normal look: Terminal → Settings → Profiles → Basic → Default.
+
+### Good to know
+
 The installer is safe to run again. Anything it replaces is saved in `~/.terminal-backup`.
 
 If iTerm2 opens with a different look: Settings → Profiles → Ubuntu → Other Actions → Set as Default.
