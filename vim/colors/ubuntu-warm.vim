@@ -57,3 +57,6 @@ call s:h('GitGutterAdd',    '#a9cf9a', '150', 'NONE', 'NONE', 'NONE')
 call s:h('GitGutterChange', '#ffd0a1', '223', 'NONE', 'NONE', 'NONE')
 call s:h('GitGutterDelete', '#ff6b7a', '204', 'NONE', 'NONE', 'NONE')
 highlight! link SignColumn LineNr
+" The same 16 colours as the terminal, for pop-ups and :terminal inside Vim
+let g:terminal_ansi_colors = ['#4a2540', '#ff6b7a', '#a9cf9a', '#ffd0a1', '#b9b4f0', '#e7a6cf', '#a5cfcf', '#eae0dc',
+  \ '#ab949f', '#ff96a0', '#c0e0b3', '#ffe0c0', '#cfcbf7', '#f2c1df', '#c2e0e0', '#ffffff']

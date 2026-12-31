@@ -81,7 +81,7 @@ alias sysinfo='fastfetch'
 # --- Search with previews: Ctrl+R history, Ctrl+T files, Option+C folders ---
 if [[ -o interactive && -t 0 ]]; then
   export BAT_THEME=ansi
-  export FZF_DEFAULT_OPTS="--height=50% --layout=reverse --border=rounded --color=16"
+  export FZF_DEFAULT_OPTS="--height=50% --layout=reverse --border=rounded --color=16,bg+:0,gutter:-1"
   export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then ls -A {}; else bat --style=numbers --color=always --line-range=:200 {}; fi'"
   export FZF_ALT_C_OPTS="--preview 'ls -A {}'"
   (( $+commands[fzf] )) && source <(fzf --zsh)
@@ -398,7 +398,7 @@ unset _ut_h
 if [[ -o interactive && -t 0 && -r $_ut_brew/share/fzf-tab/fzf-tab.zsh ]]; then
   zstyle ':completion:*' menu no
   zstyle ':completion:*:descriptions' format '[%d]'
-  zstyle ':fzf-tab:*' fzf-flags --color=16 --border=rounded
+  zstyle ':fzf-tab:*' fzf-flags --color=16,bg+:0,gutter:-1 --border=rounded
   zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'ls -A $realpath'
   source $_ut_brew/share/fzf-tab/fzf-tab.zsh
 fi

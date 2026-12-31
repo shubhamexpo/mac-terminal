@@ -2,6 +2,28 @@
 
 My iTerm2, zsh and Vim setup: Ubuntu purple with orange and sand.
 
+![Terminal showing the welcome panel, the state of every project, and the git branch in the prompt](screenshots/terminal.png)
+
+## Screenshots
+
+**Files with icons and git state** (`ll` and `lt`)
+
+![File list and folder tree with icons](screenshots/files.png)
+
+**Coloured git diffs** (`changes`)
+
+![Git diff with added lines in green and removed lines in red](screenshots/changes.png)
+
+**Vim** with matching colours, git markers and indent guides
+
+![JavaScript file open in Vim](screenshots/vim.png)
+
+**Find any file in Vim** (Ctrl+P)
+
+![File finder in Vim with a preview of the selected file](screenshots/vim-find.png)
+
+The projects shown are made up. iTerm2 also adds a status bar and a faint project name, not shown here.
+
 ## Set up a new Mac
 
 In Apple's Terminal, with iTerm2 closed:
@@ -47,6 +69,7 @@ _ut_name='shubham@work'
 | `iterm2/` | The Ubuntu and Ubuntu Classic profiles |
 | `vim/` | Vim settings and colours |
 | `fastfetch/`, `btop/` | Welcome panel and system monitor |
+| `screenshots/` | Pictures for this page |
 
 ## Not included
 
